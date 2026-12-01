@@ -233,6 +233,9 @@
     line-height:.98; letter-spacing:.005em; text-align:center;
     margin:10px 0 0; text-transform:uppercase; font-weight:400;
     white-space:nowrap;
+    /* Fix 4: the name must stay clearly readable on the black ground —
+       full-strength ink colour, never dimmed by the hero animation */
+    color:var(--ink); opacity:1;
   }
   .hero-name .amp{ color:var(--orange); }
   .hero-stage{
@@ -274,7 +277,11 @@
   .hero-line strong{ color:var(--orange-2); font-weight:600; }
 
   /* ---------- shared section furniture ---------- */
-  .section-pad{ padding:clamp(90px,15vh,150px) clamp(20px,5vw,64px); max-width:1240px; margin:0 auto; }
+  /* Fix 1: extra bottom padding (on top of the original rhythm) equal to
+     the fixed ruler's height plus clearance, so when a tall section is
+     scrolled to its bottom stop the empty padding — never content —
+     is what sits under the ruler. The ruler itself is unchanged. */
+  .section-pad{ padding:clamp(90px,15vh,150px) clamp(20px,5vw,64px); padding-bottom:calc(clamp(90px,15vh,150px) + 72px); max-width:1240px; margin:0 auto; }
   .kicker{
     font-weight:600; letter-spacing:.32em; text-transform:uppercase;
     font-size:clamp(14px,1.5vw,18px); color:var(--orange-2); text-align:center;
@@ -434,7 +441,7 @@
   .curious-body p strong{ color:var(--ink); font-weight:600; }
 
   /* ---------- FEATURED AWARD ---------- */
-  #featuredAward .section-pad{ padding-top:0; padding-bottom:clamp(24px,4vh,44px); }
+  #featuredAward .section-pad{ padding-top:0; padding-bottom:calc(clamp(24px,4vh,44px) + 72px); }
 
   /* ---------- WORK ---------- */
   .work-head{
@@ -1314,12 +1321,12 @@
       <h2 class="work-head reveal">I grow brands <em>by understanding buyers.</em></h2>
       <p class="work-intro reveal">Storefronts, systems and side projects — the work itself, with the doors left open. Follow any card to see it live.</p>
       <div class="work-grid">
-        <article class="work-card" data-hover>
-          <span class="wc-top"><span class="wc-kicker">Web App · College Project</span></span>
+        <a class="work-card" href="https://parent-assist.onrender.com/" target="_blank" rel="noopener" data-hover>
+          <span class="wc-top"><span class="wc-kicker">Web App · College Project</span><span class="wc-arrow" aria-hidden="true">↗</span></span>
           <h3>Smart Parent Assistance System</h3>
           <p>A web app built to help parents stay close to their child's school life — attendance, updates and communication in one calm place. Designed, built and shipped end to end.</p>
           <span class="wc-tags"><span>Full Build</span><span>Product Thinking</span><span>Live Demo</span></span>
-        </article>
+        </a>
         <div class="work-note reveal">
           <span class="work-note-kicker">About the project</span>
           <p>An AI-powered platform that helps parents follow their child's school life — no typing or tech skills needed. Parents speak in Tamil, Hindi, Telugu, Malayalam or English, and a secure one-click link opens a personal dashboard with attendance, marks and AI-summarised progress insights. Built with Flask, MySQL and Groq AI — and presented as a research paper at ICRTET'26.</p>
@@ -1555,10 +1562,17 @@
   var stops = ["hero","hello","systems","featuredAward","journey","beliefs","wandering","loop","checker","work","about","contact"];
   document.getElementById("scrollBtn").addEventListener("click", function(){
     if (typeof pagerNext === "function"){ pagerNext(); return; }
+    /* Fallback (pager off, e.g. reduced motion): also step within tall
+       sections — move one screenful at a time until the next section
+       top is within reach, instead of jumping straight to it. */
     var y = scrollY + 10, next = null;
     for (var i = 0; i < stops.length; i++){
       var el = document.getElementById(stops[i]);
       if (el && el.offsetTop > y){ next = el; break; }
+    }
+    if (next && next.offsetTop - y > innerHeight * 0.92){
+      window.scrollTo({ top: y - 10 + innerHeight * 0.92, behavior: reduced ? "auto" : "smooth" });
+      return;
     }
     (next || document.getElementById("hello")).scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   });
@@ -1837,7 +1851,8 @@
         { scale: 0, y: 26, opacity: 0 },
         { scale: 1, y: 0, opacity: 1, stagger: 0.09, ease: "back.out(2.4)", duration: 0.5 }, 0.35)
       .to(".idea", { y: -12, stagger: 0.05, ease: "sine.inOut", duration: 0.5 }, 0.9)
-      .to("#heroName", { yPercent: -10, opacity: 0.25, ease: "none", duration: 1 }, 0)
+      /* Fix 4: no tween touches #heroName — "Antony Daniel" stays at full
+         opacity for the entire pinned-hero scroll, permanently visible. */
       .to("#heroEyebrow", { opacity: 0, duration: 0.5 }, 0)
       .to(".hero-split", { opacity: 0, duration: 0.6 }, 0.1)
       .to(".birds", { x: 130, opacity: 0, duration: 1, ease: "none" }, 0);
@@ -2243,10 +2258,15 @@
     }
     pagerGoToId = goToId;
     pagerNext = function(){
+      /* Fix 2: advance stop-by-stop through the pager's full stop list —
+         which includes the inner bottom stops of tall sections — so the
+         Scroll button walks through the second half of long sections
+         (Journey stops 2–7, beliefs 3–4, the toolkit…) instead of
+         jumping straight to the next section's top. Only when no stop
+         remains below does it wrap, as before. */
       var d = computeStops(), y = window.scrollY;
-      for (var i = 0; i < d.secs.length; i++){
-        var top = containerOf(d.secs[i]).getBoundingClientRect().top + window.scrollY;
-        if (top > y + 8){ animateTo(clampY(top)); return; }
+      for (var i = 0; i < d.stops.length; i++){
+        if (d.stops[i] > y + 8){ animateTo(d.stops[i]); return; }
       }
       goToId("hello");
     };
